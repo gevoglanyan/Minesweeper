@@ -16,7 +16,7 @@ function saveScores(scores) {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(scores)); } catch {}
 }
 
-export function useLeaderboard() {
+export function UseLeaderboard() {
   const [scores, setScores] = useState(loadScores);
 
   const addScore = useCallback((difficulty, time, name) => {

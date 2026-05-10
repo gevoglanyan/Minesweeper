@@ -1,9 +1,9 @@
 import React, { useCallback, useState, useEffect } from 'react';
-import { useMinesweeper, GAME_STATE } from './useMinesweeper';
+import { UseMinesweeper, GAME_STATE } from './UseMinesweeper';
 import Cell from './Cell';
 import Leaderboard from './Leaderboard';
 import WinModal from './WinModal';
-import { useLeaderboard } from './useLeaderboard';
+import { UseLeaderboard } from './UseLeaderboard';
 import './App.css';
 
 const DIFF_LABELS    = { beginner: 'Beginner', intermediate: 'Intermediate', expert: 'Expert' };
@@ -21,7 +21,7 @@ function FaceButton({ gameState, onClick }) {
     gameState === GAME_STATE.WON  ? '😎' :
     gameState === GAME_STATE.LOST ? '😵' : '🙂';
   return (
-    <button className="face-btn" onClick={onClick} title="New game">
+    <button className="face-btn" onClick={onClick} title="New Game">
       {face}
     </button>
   );
@@ -32,14 +32,23 @@ export default function App() {
     board, gameState, difficulty, cols,
     mines, flagCount, time, hitCell,
     reveal, flag, chord,
-    resetGame, changeDifficulty,
-  } = useMinesweeper();
+    resetGame, changeDifficulty, togglePause, paused,
+  } = UseMinesweeper();
 
-  const { scores, addScore, clearScores, getRank } = useLeaderboard();
+  const { scores, addScore, clearScores, getRank } = UseLeaderboard();
   const [showModal, setShowModal] = useState(false);
   const [modalRank, setModalRank] = useState(null);
   const [highlightEntry, setHighlightEntry] = useState(null);
   const [prevGameState, setPrevGameState] = useState(gameState);
+  const [devMode, setDevMode] = useState(false);
+
+  useEffect(() => {
+    const handleKey = (e) => {
+      if (e.shiftKey && e.key === 'D') setDevMode(prev => !prev);
+    };
+    window.addEventListener('keydown', handleKey);
+    return () => window.removeEventListener('keydown', handleKey);
+  }, []);
 
   useEffect(() => {
     if (prevGameState !== GAME_STATE.WON && gameState === GAME_STATE.WON) {
@@ -107,7 +116,14 @@ export default function App() {
             <FaceButton gameState={gameState} onClick={handleReset} />
             <div className="hud-block">
               <span className="hud-label">Time</span>
-              <span className="hud-value">{formatTime(time)}</span>
+              <div className="hud-time-row">
+                <span className="hud-value">{formatTime(time)}</span>
+                {gameState === GAME_STATE.PLAYING && (
+                  <button className="pause-btn" onClick={togglePause} title={paused ? 'Resume' : 'Pause'}>
+                    {paused ? '▶' : '⏸'}
+                  </button>
+                )}
+              </div>
             </div>
           </div>
 
@@ -122,18 +138,30 @@ export default function App() {
 
           <br />
 
-          <div className="board-wrapper">
-            <div className="board" style={{ gridTemplateColumns: `repeat(${cols}, ${cellSize}px)` }}>
-              {board.flat().map(cell => (
-                <Cell key={`${cell.row}-${cell.col}`} cell={cell} gameState={gameState}
-                  hitCell={hitCell} onReveal={reveal} onFlag={flag} onChord={chord}
-                  cellSize={cellSize} />
-              ))}
+          {devMode && (
+            <div className="dev-banner">💣 Dev Mode — Mines Visible (Shift + D)</div>
+          )}
+          
+          <div className="board-container">
+            <div className="board-wrapper">
+              <div className="board" style={{ gridTemplateColumns: `repeat(${cols}, ${cellSize}px)` }}>
+                {board.flat().map(cell => (
+                  <Cell key={`${cell.row}-${cell.col}`} cell={cell} gameState={gameState}
+                    hitCell={hitCell} onReveal={reveal} onFlag={flag} onChord={chord}
+                    cellSize={cellSize} devMode={devMode} />
+                ))}
+              </div>
             </div>
+            {paused && (
+              <div className="board-pause-overlay">
+                <span className="board-pause-icon">⏸</span>
+                <span className="board-pause-text">Paused</span>
+              </div>
+            )}
           </div>
 
           <br />
-                    
+
           <Leaderboard scores={scores} onClear={clearScores} highlightEntry={highlightEntry} />
 
         </div>

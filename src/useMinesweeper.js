@@ -75,23 +75,27 @@ function checkWin(board) {
   return board.every(row => row.every(cell => cell.mine || cell.state === CELL_STATE.REVEALED));
 }
 
-export function useMinesweeper() {
+export function UseMinesweeper() {
   const [difficulty, setDifficulty] = useState('beginner');
   const [board, setBoard] = useState(() => createEmptyBoard(9, 9));
   const [gameState, setGameState] = useState(GAME_STATE.IDLE);
   const [flagCount, setFlagCount] = useState(0);
   const [time, setTime] = useState(0);
   const [hitCell, setHitCell] = useState(null);
+  const [paused, setPaused] = useState(false);
 
   const timerRef = useRef(null);
-  const S = useRef({ gameState: GAME_STATE.IDLE, difficulty: 'beginner', rows: 9, cols: 9, mines: 10 });
-  const { rows, cols, mines } = DIFFICULTIES[difficulty];
 
+  const S = useRef({ gameState: GAME_STATE.IDLE, difficulty: 'beginner', rows: 9, cols: 9, mines: 10, paused: false });
+
+  const { rows, cols, mines } = DIFFICULTIES[difficulty];
+  
   S.current.gameState = gameState;
   S.current.difficulty = difficulty;
   S.current.rows = rows;
   S.current.cols = cols;
   S.current.mines = mines;
+  S.current.paused = paused;
 
   const stopTimer = useCallback(() => {
     if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
@@ -109,6 +113,8 @@ export function useMinesweeper() {
     setBoard(createEmptyBoard(r, c));
     setGameState(GAME_STATE.IDLE);
     S.current.gameState = GAME_STATE.IDLE;
+    setPaused(false);
+    S.current.paused = false;
     setFlagCount(0);
     setTime(0);
     setHitCell(null);
@@ -120,15 +126,30 @@ export function useMinesweeper() {
     setDifficulty(d);
     setBoard(createEmptyBoard(r, c));
     setGameState(GAME_STATE.IDLE);
-    S.current = { gameState: GAME_STATE.IDLE, difficulty: d, rows: r, cols: c, mines: m };
+    S.current = { gameState: GAME_STATE.IDLE, difficulty: d, rows: r, cols: c, mines: m, paused: false };
+    setPaused(false);
     setFlagCount(0);
     setTime(0);
     setHitCell(null);
   }, [stopTimer]);
 
+  const togglePause = useCallback(() => {
+    if (S.current.gameState !== GAME_STATE.PLAYING) return;
+    setPaused(prev => {
+      const next = !prev;
+      S.current.paused = next;
+      if (next) {
+        if (timerRef.current) { clearInterval(timerRef.current); timerRef.current = null; }
+      } else {
+        timerRef.current = setInterval(() => setTime(t => t + 1), 1000);
+      }
+      return next;
+    });
+  }, []);
+
   const reveal = useCallback((r, c) => {
     const { gameState: gs, rows: R, cols: C, mines: M } = S.current;
-    if (gs === GAME_STATE.WON || gs === GAME_STATE.LOST) return;
+    if (gs === GAME_STATE.WON || gs === GAME_STATE.LOST || S.current.paused) return;
 
     setBoard(prev => {
       const cell = prev[r][c];
@@ -171,7 +192,7 @@ export function useMinesweeper() {
 
   const chord = useCallback((r, c) => {
     const { gameState: gs, rows: R, cols: C, mines: M } = S.current;
-    if (gs === GAME_STATE.WON || gs === GAME_STATE.LOST) return;
+    if (gs === GAME_STATE.WON || gs === GAME_STATE.LOST || S.current.paused) return;
 
     setBoard(prev => {
       const cell = prev[r][c];
@@ -224,7 +245,7 @@ export function useMinesweeper() {
 
   const flag = useCallback((r, c) => {
     const { gameState: gs } = S.current;
-    if (gs === GAME_STATE.WON || gs === GAME_STATE.LOST) return;
+    if (gs === GAME_STATE.WON || gs === GAME_STATE.LOST || S.current.paused) return;
     setBoard(prev => {
       const cell = prev[r][c];
       if (cell.state === CELL_STATE.REVEALED) return prev;
@@ -242,8 +263,8 @@ export function useMinesweeper() {
 
   return {
     board, gameState, difficulty, rows, cols,
-    mines, flagCount, time, hitCell,
+    mines, flagCount, time, hitCell, paused,
     reveal, flag, chord,
-    resetGame, changeDifficulty,
+    resetGame, changeDifficulty, togglePause,
   };
 }
