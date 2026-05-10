@@ -131,12 +131,10 @@ export default function App() {
               ))}
             </div>
           </div>
-          
-          {/*
-          
-          <Leaderboard scores={scores} onClear={clearScores} highlightEntry={highlightEntry} />
 
-          */}
+          <br />
+                    
+          <Leaderboard scores={scores} onClear={clearScores} highlightEntry={highlightEntry} />
 
         </div>
       </div>
